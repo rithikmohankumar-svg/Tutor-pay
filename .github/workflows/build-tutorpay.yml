@@ -1,0 +1,29 @@
+name: Build TutorPay APK
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip the project
+        run: |
+          test -f TutorPay.zip || { echo "Upload TutorPay.zip to the repo first"; exit 1; }
+          unzip -q TutorPay.zip -d work
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - name: Build debug APK
+        working-directory: work/TutorPay/android
+        run: gradle assembleDebug --no-daemon
+      - name: Publish APK as a release (easy download on a phone)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp work/TutorPay/android/app/build/outputs/apk/debug/app-debug.apk TutorPay.apk
+          gh release create "tutorpay-${{ github.run_number }}" TutorPay.apk \
+            --title "TutorPay APK ${{ github.run_number }}" --notes "TutorPay demo build"
+          
