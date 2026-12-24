@@ -1,0 +1,39 @@
+name: Build TutorPay v2 latest
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Unzip the newest TutorPayV2 zip
+        run: |
+          best=""; bt=0
+          for f in TutorPayV2*.zip; do
+            [ -f "$f" ] || continue
+            t=$(git log -1 --format=%ct -- "$f")
+            echo "found: $f (uploaded at $t)"
+            if [ "$t" -gt "$bt" ]; then bt=$t; best="$f"; fi
+          done
+          [ -n "$best" ] || { echo "Upload a TutorPayV2 zip to the repo first"; exit 1; }
+          echo "Using: $best"
+          unzip -q "$best" -d work
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - name: Build debug APK
+        working-directory: work/TutorPay.v2/android
+        run: gradle assembleDebug --no-daemon
+      - name: Publish APK as a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp work/TutorPay.v2/android/app/build/outputs/apk/debug/app-debug.apk TutorPayV2.apk
+          gh release create "tutorpay-v2-latest-${{ github.run_number }}" TutorPayV2.apk \
+            --title "TutorPay v2 APK (build ${{ github.run_number }})" --notes "TutorPay v2 demo build"
+          
